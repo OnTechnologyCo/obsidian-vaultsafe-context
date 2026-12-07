@@ -1,0 +1,11 @@
+{
+  "id": "vaultsafe-context",
+  "name": "VaultSafe Context",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Redact PII and API secrets reversibly before copying notes to Claude, ChatGPT, or MCP, and export ai-exclude-aware llms.txt bundles offline.",
+  "author": "OnTechnologyCo",
+  "authorUrl": "https://github.com/OnTechnologyCo",
+  "fundingUrl": "https://github.com/sponsors/OnTechnologyCo",
+  "isDesktopOnly": false
+}

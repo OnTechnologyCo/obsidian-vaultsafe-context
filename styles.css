@@ -1,0 +1,8 @@
+/* VaultSafe Context minimal plugin styles */
+.vaultsafe-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.75em;
+  font-weight: 600;
+}

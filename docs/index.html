@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VaultSafe Context — Obsidian Reversible PII Redaction &amp; llms.txt Exporter</title>
+  <meta name="description" content="100% offline Obsidian plugin to reversibly redact PII and API secrets before copying notes to Claude, ChatGPT, or MCP, and export ai-exclude-aware llms.txt bundles." />
+  <link rel="canonical" href="https://ontechnologyco.github.io/obsidian-vaultsafe-context/" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "VaultSafe Context",
+    "applicationCategory": "ProductivityApplication",
+    "operatingSystem": "Obsidian Desktop, Obsidian Mobile, Web",
+    "softwareVersion": "1.0.0",
+    "url": "https://ontechnologyco.github.io/obsidian-vaultsafe-context/",
+    "downloadUrl": "https://github.com/OnTechnologyCo/obsidian-vaultsafe-context/releases/tag/1.0.0",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    :root { --bg:#0b1120; --panel:#131c31; --panel2:#0f172a; --border:#27354f; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --purple:#a855f7; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .wrap { max-width:1080px; margin:0 auto; padding:20px; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--border); }
+    .brand { font-weight:800; font-size:19px; display:flex; align-items:center; gap:10px; }
+    .badge { padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(168,85,247,.18); color:#e9d5ff; border:1px solid rgba(168,85,247,.4); }
+    .btn, button { font:inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-weight:600; font-size:13px; cursor:pointer; }
+    .btn.primary, button.primary { background:linear-gradient(135deg,#0284c7,#7c3aed); border-color:transparent; color:#fff; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; align-items:center; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:16px; }
+    .card h2 { margin:0 0 10px; font-size:15px; }
+    textarea { width:100%; min-height:200px; border-radius:10px; border:1px solid var(--border); background:var(--panel2); color:var(--text); padding:12px; font-family:ui-monospace,Consolas,monospace; font-size:12px; resize:vertical; }
+    pre { background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px; font-size:12px; overflow:auto; max-height:240px; white-space:pre-wrap; margin:0; }
+    .stat { font-size:12px; color:#86efac; font-weight:600; }
+    footer { padding:16px 0 28px; border-top:1px solid var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <span>VaultSafe Context</span>
+        <span class="badge">Obsidian Desktop + Mobile &middot; 100% Offline</span>
+      </div>
+      <div>
+        <a class="btn primary" href="https://github.com/OnTechnologyCo/obsidian-vaultsafe-context/releases/tag/1.0.0">Download Release 1.0.0</a>
+        <a class="btn" href="https://github.com/OnTechnologyCo/obsidian-vaultsafe-context">GitHub</a>
+      </div>
+    </header>
+
+    <div class="row">
+      <button id="redactBtn" class="primary">1. Redact PII &amp; Secrets</button>
+      <button id="restoreBtn">2. Simulate AI Reply &amp; Restore</button>
+      <button id="llmsBtn">3. Test Vault llms.txt (ai-exclude)</button>
+      <span id="statLabel" class="stat">Ready</span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Obsidian Note Input</h2>
+        <textarea id="noteInput" aria-label="Obsidian note"></textarea>
+      </div>
+      <div class="card">
+        <h2 id="outTitle">Redacted AI-Safe Context Output</h2>
+        <pre id="outPre"></pre>
+      </div>
+    </div>
+
+    <footer>
+      <span>&copy; 2026 OnTechnologyCo &middot; VaultSafe Context v1.0.0 (MIT)</span>
+      <span><a href="./llms.txt">llms.txt</a> &middot; <a href="https://github.com/OnTechnologyCo/obsidian-vaultsafe-context">Source</a></span>
+    </footer>
+  </div>
+
+  <script src="./vaultsafe-engine.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const noteInput = document.getElementById('noteInput');
+      const outTitle = document.getElementById('outTitle');
+      const outPre = document.getElementById('outPre');
+      const statLabel = document.getElementById('statLabel');
+      let lastMap = {};
+
+      const SAMPLE_NOTE = [
+        '# Client Onboarding Note',
+        '- Contact: alice@acme.example',
+        '- Mobile: 010-1234-5678',
+        '- Temp API Key: sk-proj-1234567890abcdefghijklmnop',
+        '- Action: Draft a polite follow-up email summarizing milestones.'
+      ].join('\n');
+
+      function runRedact() {
+        const res = VaultSafeEngine.redactReversible(noteInput.value);
+        lastMap = res.tokenMap;
+        outTitle.textContent = 'Redacted AI-Safe Context Output';
+        outPre.textContent = res.redactedText;
+        statLabel.textContent = 'Redacted ' + res.totalRedacted + ' sensitive items (~' + res.estimatedTokens + ' tokens)';
+      }
+
+      document.getElementById('redactBtn').addEventListener('click', runRedact);
+      document.getElementById('restoreBtn').addEventListener('click', function () {
+        const aiReply = 'Hi [EMAIL_1], we configured your key [API_KEY_1] and will call [PHONE_1] tomorrow.';
+        outTitle.textContent = 'Locally Restored AI Reply';
+        outPre.textContent = VaultSafeEngine.restoreTokens(aiReply, lastMap);
+        statLabel.textContent = 'Restored ' + Object.keys(lastMap).length + ' tokens locally';
+      });
+      document.getElementById('llmsBtn').addEventListener('click', function () {
+        const bundle = VaultSafeEngine.buildVaultLlmsTxt('DemoVault', [
+          { path: 'Projects/Client.md', content: noteInput.value },
+          { path: 'Private/Diary.md', content: '---\nai-exclude: true\n---\nPrivate personal note never exported.' }
+        ], true);
+        outTitle.textContent = 'Vault llms.txt Bundle (ai-exclude: true respected)';
+        outPre.textContent = bundle.text;
+        statLabel.textContent = 'Included ' + bundle.includedCount + ', Skipped ' + bundle.skippedCount + ', Redacted ' + bundle.totalRedactions;
+      });
+
+      noteInput.value = SAMPLE_NOTE;
+      runRedact();
+    })();
+  </script>
+</body>
+</html>
